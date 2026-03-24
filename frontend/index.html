@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Emotion Voice Dashboard</title>
+    <style>
+      body {
+        font-family: Inter, Arial, sans-serif;
+        margin: 24px;
+        background: #0f172a;
+        color: #e2e8f0;
+      }
+      .card {
+        background: #1e293b;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        cursor: pointer;
+      }
+      .ok { color: #22c55e; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border-bottom: 1px solid #334155; padding: 8px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <h1>系统状态面板（MVP）</h1>
+
+    <div class="card">
+      <p>后端服务：<span id="health">检查中...</span></p>
+      <button onclick="refresh()">刷新</button>
+    </div>
+
+    <div class="card">
+      <h3>设备列表</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Device</th>
+            <th>Status</th>
+            <th>CPU</th>
+            <th>Temp</th>
+            <th>Emotion</th>
+            <th>Last Seen</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <script>
+      const API = localStorage.getItem('apiBase') || 'http://127.0.0.1:8000';
+
+      async function refresh() {
+        const healthNode = document.getElementById('health');
+        const rows = document.getElementById('rows');
+        rows.innerHTML = '';
+
+        try {
+          const health = await fetch(`${API}/health`).then((r) => r.json());
+          healthNode.textContent = `${health.service}:${health.status}`;
+          healthNode.className = 'ok';
+        } catch (e) {
+          healthNode.textContent = '不可用';
+          healthNode.className = '';
+          return;
+        }
+
+        try {
+          const state = await fetch(`${API}/v1/state`).then((r) => r.json());
+          for (const item of state.items || []) {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${item.device_id}</td>
+              <td>${item.status}</td>
+              <td>${item.cpu_percent ?? '-'}</td>
+              <td>${item.temperature_c ?? '-'}</td>
+              <td>${item.latest_emotion?.label ?? '-'}</td>
+              <td>${item.last_seen}</td>
+            `;
+            rows.appendChild(tr);
+          }
+        } catch (e) {
+          rows.innerHTML = '<tr><td colspan="6">加载失败</td></tr>';
+        }
+      }
+
+      refresh();
+      setInterval(refresh, 5000);
+    </script>
+  </body>
+</html>
